@@ -1,0 +1,41 @@
+{
+  "mode": "edge",
+  "model": "qwen3-vl:2b-instruct",
+  "passed": 3,
+  "total": 3,
+  "cases": [
+    {
+      "filename": "edge_napkin_1.jpg",
+      "expected": "to_review",
+      "got": "to_review",
+      "passed": true,
+      "dish_id": "unknown",
+      "leftover_pct": 0,
+      "confidence": 0.8,
+      "error": "",
+      "note": "SIMULATED napkin pasted over m09_a (food hidden)"
+    },
+    {
+      "filename": "edge_napkin_2.jpg",
+      "expected": "to_review",
+      "got": "to_review",
+      "passed": true,
+      "dish_id": "unknown",
+      "leftover_pct": 0,
+      "confidence": 0.8,
+      "error": "",
+      "note": "SIMULATED napkin pasted over m12_a (food hidden)"
+    },
+    {
+      "filename": "edge_offmenu_spaghetti.jpg",
+      "expected": "to_review",
+      "got": "to_review",
+      "passed": true,
+      "dish_id": "unknown",
+      "leftover_pct": 0,
+      "confidence": 0.9,
+      "error": "",
+      "note": "real photo: untouched spaghetti not on the menu; order says otherwise"
+    }
+  ]
+}

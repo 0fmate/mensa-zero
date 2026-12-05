@@ -1,0 +1,39 @@
+{
+  "mode": "vlm",
+  "model": "qwen3-vl:2b-instruct",
+  "crops": 40,
+  "warmup_ms": 1000,
+  "ok_rate": 1.0,
+  "dish_accuracy": 0.344,
+  "plates_with_food": 32,
+  "clean_plates": 8,
+  "clean_said_0_pct": 1.0,
+  "review_rate": 0.725,
+  "leftover_on_correct_dish": {
+    "n": 11,
+    "mae_pct_points": 18.8,
+    "exact_bin_acc": 0.364,
+    "within_25_acc": 0.636
+  },
+  "latency_ms_mean": 7712,
+  "latency_ms_p90": 8868,
+  "prompt_tokens_mean": 1338.6,
+  "output_tokens_mean": 30.9,
+  "confusion": {
+    "pollock_spaetzle -> unknown": 2,
+    "roast_beef_redcabbage -> unknown": 2,
+    "chicken_fricassee_rice -> unknown": 1,
+    "chicken_rice_paprika -> unknown": 2,
+    "chicken_curry_potatoes -> unknown": 1,
+    "chicken_peas_mash -> unknown": 1,
+    "chicken_potatoes_peas -> unknown": 1,
+    "bratwurst_sauerkraut -> unknown": 2,
+    "bratwurst_redcabbage -> unknown": 1,
+    "schnitzel_mushroom -> unknown": 1,
+    "fish_cauliflower_rice -> unknown": 1,
+    "meatballs_savoy_mash -> unknown": 2,
+    "pork_roast_sauerkraut -> unknown": 2,
+    "potato_pancakes_applesauce -> unknown": 2
+  },
+  "errors": []
+}

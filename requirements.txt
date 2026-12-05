@@ -2,4 +2,6 @@ ollama
 opencv-python
 gradio
 pillow
+pandas
+pyarrow
 focoos @ git+https://github.com/FocoosAI/focoos

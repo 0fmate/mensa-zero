@@ -9,6 +9,12 @@ __pycache__/
 *.pt
 models/
 
+# Dataset
+data/raw/
+*.parquet
+data/crops/
+data/mensa.db
+
 # Sistema / editor
 .DS_Store
 Thumbs.db

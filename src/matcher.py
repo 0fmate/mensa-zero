@@ -33,6 +33,7 @@ def _base(p: dict) -> dict:
         "bbox": p.get("bbox"),
         "food_labels": p.get("food_labels", []),
         "napkin": p.get("napkin", False),
+        "food_area_frac": p.get("food_area_frac"),
         "vlm_ms": 0.0,
         "prompt_tokens": 0,
         "output_tokens": 0,

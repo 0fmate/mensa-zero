@@ -22,6 +22,9 @@ LEFTOVER_STEPS = [0, 25, 50, 75, 100]
 DEVICE_W, SERVICE_H = 25, 4
 
 if (ROOT / "src/pipeline.py").exists():
+    import torch
+    if torch.cuda.is_available() and "GTX 16" in torch.cuda.get_device_name(0):
+        import gpu_fix  # noqa: F401  Focoos fp16 gives no detections on GTX 16xx: force fp32
     from src.pipeline import process_tray, warmup
     PIPELINE = "real"
 else:
@@ -86,7 +89,9 @@ def scan(image, order):
         name = dish_name(p["dish_id"])
         if p["status"] == "clean":
             text = f"**{name}**: clean plate, nothing wasted. Well done!"
-        elif p["status"] in ("to_review", "not_seen"):
+        elif p["status"] == "not_seen":
+            text = f"**{name}**: we could not find this plate on the tray."
+        elif p["status"] == "to_review":
             text = f"**Plate {len(lines) + 1}**: we are not sure about this one, the kitchen will check it."
         else:
             text = (f"**{name}**: you left {p['leftover_pct']}%, so {m['wasted_g']:.0f} g wasted "

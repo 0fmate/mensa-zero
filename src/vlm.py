@@ -57,9 +57,17 @@ class VLMResult:
     model: str = ""
     error: str = ""
     raw_text: str = ""
+    min_confidence: float = 0.5
+
+    @property
+    def status(self) -> str:
+        """"ok" or "to_review" (error, timeout, unknown dish or confidence < min_confidence)."""
+        return "to_review" if needs_review(self, self.min_confidence) else "ok"
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        d["status"] = self.status
+        return d
 
 
 @dataclass

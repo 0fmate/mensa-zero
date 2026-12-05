@@ -6,14 +6,16 @@ Two modes:
 1) pipeline: compare the full pipeline output with the hand labels (one row per plate).
      python eval.py pipeline --labels data/labels.csv --pred results/predictions.csv
    labels.csv       : filename,dish_id,leftover_pct
-   predictions.csv  : filename,dish_id,leftover_pct,status[,source,confidence]
+   predictions.csv  : filename,dish_id,leftover_pct,status,source[,confidence]
+                      source = detector (clean plate, no VLM) | vlm | fallback
    Plates are matched per tray (filename) by dish_id, since the order is known.
+   Saved to docs/eval.json.
 
 2) vlm: evaluate the VLM alone on hand-cropped plates (true dish accuracy, latency, tokens).
      python eval.py vlm --crops data/crops_labels.csv --menu data/menu_today.json [--model qwen3-vl:4b-instruct]
    crops_labels.csv : crop_path,dish_id,leftover_pct,order      (order = dish ids separated by "|")
 
-Both print a Markdown table for the slides and save a JSON file in results/.
+Both print a Markdown table for the slides and save a JSON file in docs/.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ from pathlib import Path
 from src.menu import load_menu
 from src.metrics import snap_leftover
 
-RESULTS_DIR = Path("results")
+RESULTS_DIR = Path("docs")
 
 
 def _read_csv(path: str | Path) -> list[dict]:
@@ -70,6 +72,9 @@ def eval_pipeline(labels_path: str, pred_path: str, menu_path: str | None) -> di
 
     pairs, statuses = [], Counter()
     missing = 0
+    dish_ok = 0
+    has_source = bool(preds) and "source" in preds[0]
+    false_clean = []
     true_waste_g = pred_waste_g = 0.0
     per_dish_err: dict[str, list[int]] = defaultdict(list)
 
@@ -86,6 +91,9 @@ def eval_pipeline(labels_path: str, pred_path: str, menu_path: str | None) -> di
         pred_pct = _pct(pred.get("leftover_pct", ""))
         if status != "ok" or pred_pct is None or true is None:
             continue
+        dish_ok += 1
+        if has_source and pred.get("source") == "detector" and pred_pct == 0 and true > 0:
+            false_clean.append({"filename": lab["filename"], "dish_id": lab["dish_id"], "true_leftover_pct": true})
         pairs.append((true, pred_pct))
         per_dish_err[lab["dish_id"]].append(abs(true - pred_pct))
         if menu and lab["dish_id"] in menu.items:
@@ -101,6 +109,14 @@ def eval_pipeline(labels_path: str, pred_path: str, menu_path: str | None) -> di
         "status_counts": dict(statuses),
         "coverage": round((n_labels - missing) / n_labels, 3) if n_labels else None,
         "evaluated_ok": len(pairs),
+        "dish_accuracy": round(dish_ok / n_labels, 3) if n_labels else None,
+        "sent_to_vlm_pct": (round(100 * sum(p.get("source") in ("vlm", "fallback") for p in preds) / len(preds), 1)
+                            if has_source and preds else None),
+        "false_clean": len(false_clean) if has_source else None,
+        "false_clean_rate": (round(len(false_clean) / max(1, sum((_pct(lab["leftover_pct"]) or 0) > 0
+                                                                 for lab in labels)), 3)
+                             if has_source else None),
+        "false_clean_cases": false_clean[:10],
         "leftover": leftover_stats(pairs),
         "per_dish_mae": {d: round(statistics.mean(e), 1) for d, e in per_dish_err.items()},
     }
@@ -182,6 +198,12 @@ def to_markdown(result: dict) -> str:
             ("Trays / labeled plates", f"{result['trays']} / {result['labeled_plates']}"),
             ("Coverage (plate found)", f"{result['coverage']:.0%}" if result["coverage"] is not None else "n/a"),
             ("Plates evaluated (status ok)", str(result["evaluated_ok"])),
+            ("Dish accuracy (right dish found, status ok)",
+             f"{result['dish_accuracy']:.0%}" if result["dish_accuracy"] is not None else "n/a"),
+            ("Plates sent to VLM", f"{result['sent_to_vlm_pct']}%" if result["sent_to_vlm_pct"] is not None else "n/a"),
+            ("False clean (leftover > 0 but skipped VLM)",
+             f"{result['false_clean']} ({result['false_clean_rate']:.0%} of plates with leftovers)"
+             if result["false_clean"] is not None else "n/a"),
             ("Leftover MAE (% points)", str(lo["mae_pct_points"])),
             ("Exact bin accuracy", f"{lo['exact_bin_acc']:.0%}" if lo["exact_bin_acc"] is not None else "n/a"),
             ("Within ±25 points", f"{lo['within_25_acc']:.0%}" if lo["within_25_acc"] is not None else "n/a"),
@@ -224,7 +246,7 @@ def main() -> None:
     if args.mode == "pipeline":
         menu_path = args.menu if Path(args.menu).exists() else None
         result = eval_pipeline(args.labels, args.pred, menu_path)
-        out = RESULTS_DIR / "eval_pipeline.json"
+        out = RESULTS_DIR / "eval.json"
     else:
         result = eval_vlm(args.crops, args.menu, args.model, args.min_conf)
         out = RESULTS_DIR / f"eval_vlm_{result['model'].replace(':', '_').replace('/', '_')}.json"

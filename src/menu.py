@@ -106,7 +106,20 @@ def _require(entry: dict, key: str, idx: int):
     return entry[key]
 
 
+def _normalize(entry: dict) -> dict:
+    """Accept the flat format too: category, portion_cost_eur and nutrients at top level."""
+    entry = dict(entry)
+    if "food_category" not in entry and "category" in entry:
+        entry["food_category"] = entry["category"]
+    if "cost_eur" not in entry and "portion_cost_eur" in entry:
+        entry["cost_eur"] = entry["portion_cost_eur"]
+    if "nutrition" not in entry:
+        entry["nutrition"] = {k: entry[k] for k in NUTRIENT_KEYS if k in entry}
+    return entry
+
+
 def _parse_item(entry: dict, idx: int) -> MenuItem:
+    entry = _normalize(entry)
     dish_id = str(_require(entry, "id", idx)).strip()
     course = str(entry.get("course", "other")).strip().lower()
     if course not in VALID_COURSES:

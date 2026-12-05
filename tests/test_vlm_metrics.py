@@ -13,8 +13,8 @@ from PIL import Image
 import eval as evaluation
 from src import vlm
 from src.menu import MenuError, check_menu_against_factors, load_emission_factors, load_menu
-from src.metrics import (aggregate_daily, compute_tray, format_student_display, proxy_to_leftover_pct,
-                         snap_leftover)
+from src.metrics import (aggregate_daily, compute_tray, device_energy, format_student_display, plate_metrics,
+                         proxy_to_leftover_pct, snap_leftover, tray_metrics)
 
 ROOT = Path(__file__).resolve().parents[1]
 MENU = ROOT / "data" / "menu_example.json"
@@ -183,12 +183,57 @@ def test_eval_pipeline(tmp_path):
     preds = tmp_path / "pred.csv"
     _write_csv(labels, ["filename", "dish_id", "leftover_pct"],
                [["t1.jpg", "pasta_pomodoro", 0], ["t1.jpg", "insalata_mista", 100], ["t2.jpg", "pollo_arrosto", 50]])
-    _write_csv(preds, ["filename", "dish_id", "leftover_pct", "status"],
-               [["t1.jpg", "pasta_pomodoro", 0, "ok"], ["t1.jpg", "insalata_mista", 75, "ok"],
-                ["t2.jpg", "pollo_arrosto", "", "to_review"]])
+    _write_csv(preds, ["filename", "dish_id", "leftover_pct", "status", "source"],
+               [["t1.jpg", "pasta_pomodoro", 0, "ok", "detector"], ["t1.jpg", "insalata_mista", 75, "ok", "vlm"],
+                ["t2.jpg", "pollo_arrosto", "", "to_review", "vlm"]])
     res = evaluation.eval_pipeline(str(labels), str(preds), str(MENU))
     assert res["evaluated_ok"] == 2
     assert res["leftover"]["mae_pct_points"] == 12.5
     assert res["status_counts"]["to_review"] == 1
+    assert res["sent_to_vlm_pct"] == pytest.approx(66.7)
+    assert res["false_clean"] == 0 and res["dish_accuracy"] == pytest.approx(0.667, abs=1e-3)
     md = evaluation.to_markdown(res)
     assert "| Leftover MAE (% points) | 12.5 |" in md
+
+
+def test_eval_false_clean(tmp_path):
+    labels, preds = tmp_path / "l.csv", tmp_path / "p.csv"
+    _write_csv(labels, ["filename", "dish_id", "leftover_pct"], [["t1.jpg", "pane", 50]])
+    _write_csv(preds, ["filename", "dish_id", "leftover_pct", "status", "source"], [["t1.jpg", "pane", 0, "ok", "detector"]])
+    res = evaluation.eval_pipeline(str(labels), str(preds), None)
+    assert res["false_clean"] == 1 and res["false_clean_rate"] == 1.0
+
+
+# ---------------------------------------------------------------- API used by the app
+
+def test_flat_menu_format(tmp_path):
+    p = tmp_path / "m.json"
+    p.write_text(json.dumps([{"id": "pasta_pomodoro", "name": "Pasta al pomodoro", "category": "Wheat & Rye",
+                              "portion_g": 300, "portion_cost_eur": 1.50,
+                              "kcal": 450, "protein_g": 14, "carbs_g": 80, "fat_g": 8}]))
+    m = load_menu(p)
+    it = m.get("pasta_pomodoro")
+    assert it.food_category == "Wheat & Rye" and it.cost_eur == 1.5 and it.nutrition.kcal == 450
+
+
+def test_plate_and_tray_metrics(menu, factors):
+    pm = plate_metrics("pollo_arrosto", 50, menu=menu, factors=factors)
+    assert pm["consumed_pct"] == 50 and pm["wasted_g"] == 75
+    assert pm["consumed"]["kcal"] == 145 and pm["wasted_eur"] == 0.9
+    assert pm["wasted_kg_co2e"] == pytest.approx(0.075 * 1.3 * 9.87, abs=1e-3)
+    tm = tray_metrics([{"dish_id": "pollo_arrosto", "leftover_pct": 50},
+                       {"dish_id": "pasta_pomodoro", "leftover_pct": 0}], menu=menu, factors=factors)
+    assert tm["wasted_g"] == 75 and tm["consumed"]["kcal"] == pytest.approx(145 + 390)
+    assert tm["consumed_pct"] == pytest.approx((50 * 150 + 100 * 250) / 400, abs=0.1)
+    assert "Tray finished" in tm["display_text"]
+
+
+def test_device_energy():
+    e = device_energy(0.1)
+    assert e["kg_co2e_per_day"] == pytest.approx(0.0193, abs=1e-4) and "ISPRA" in e["source"]
+
+
+def test_vlm_status_field(menu):
+    client = FakeClient(json.dumps({"dish_id": "pasta_pomodoro", "leftover_pct": 25, "confidence": 0.3}))
+    res = vlm.classify_plate(_crop(), menu.candidates(["pasta_pomodoro"]), client=client)
+    assert res.status == "to_review" and res.to_dict()["status"] == "to_review"

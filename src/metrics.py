@@ -328,3 +328,96 @@ def aggregate_daily(
         device_energy_kwh=round(device_watts * service_hours / 1000.0, 3),
         system=dict(system_stats or {}),
     )
+
+
+# ---------------------------------------------------------------------------
+# Simple API used by the app (UI + SQLite)
+# ---------------------------------------------------------------------------
+
+_DEFAULTS: dict[str, Any] = {}
+_REPO_ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
+
+
+def _load_defaults(menu: Menu | None, factors: dict[str, EmissionFactor] | None):
+    """Use data/menu_today.json and data/emission_factors.csv when menu/factors are not passed."""
+    if menu is None:
+        if "menu" not in _DEFAULTS:
+            try:
+                from .menu import load_menu
+            except ImportError:  # pragma: no cover
+                from menu import load_menu
+            _DEFAULTS["menu"] = load_menu(_REPO_ROOT / "data" / "menu_today.json")
+        menu = _DEFAULTS["menu"]
+    if factors is None:
+        if "factors" not in _DEFAULTS:
+            try:
+                from .menu import load_emission_factors
+            except ImportError:  # pragma: no cover
+                from menu import load_emission_factors
+            _DEFAULTS["factors"] = load_emission_factors(_REPO_ROOT / "data" / "emission_factors.csv")
+        factors = _DEFAULTS["factors"]
+    return menu, factors
+
+
+def _plate_dict(p: PlateMetrics) -> dict:
+    return {
+        "dish_id": p.dish_id,
+        "name": p.name,
+        "status": p.status,
+        "leftover_pct": p.leftover_pct,
+        "consumed_pct": p.finished_pct,
+        "wasted_g": p.waste_g,
+        "wasted_eur": p.waste_eur,
+        "wasted_kg_co2e": p.waste_kgco2e,
+        "consumed": p.nutrition_consumed,
+        "note": p.note,
+    }
+
+
+def plate_metrics(dish_id: str, leftover_pct: float | None, status: str = STATUS_OK,
+                  menu: Menu | None = None, factors: dict[str, EmissionFactor] | None = None) -> dict:
+    """One plate -> consumed_pct, wasted_g, wasted_eur, wasted_kg_co2e, consumed{kcal, protein_g, ...}."""
+    menu, factors = _load_defaults(menu, factors)
+    tm = compute_tray([{"dish_id": dish_id, "leftover_pct": leftover_pct, "status": status}], menu, factors)
+    return _plate_dict(tm.plates[0])
+
+
+def tray_metrics(plates: Iterable[Any], menu: Menu | None = None,
+                 factors: dict[str, EmissionFactor] | None = None) -> dict:
+    """Whole tray: same fields summed over the tray (consumed_pct weighted by portion_g) + per-plate list."""
+    menu, factors = _load_defaults(menu, factors)
+    tm = compute_tray(plates, menu, factors)
+    return {
+        "consumed_pct": tm.tray_finished_pct,
+        "wasted_g": tm.waste_g,
+        "wasted_eur": tm.waste_eur,
+        "wasted_kg_co2e": tm.waste_kgco2e,
+        "consumed": tm.nutrition_consumed,
+        "plates": [_plate_dict(p) for p in tm.plates],
+        "under_review": tm.under_review,
+        "not_seen": tm.assumed_eaten,
+        "display_text": format_student_display(tm),
+    }
+
+
+# ISPRA, "Settore elettrico: emissioni di CO2 e altri impatti", ed. 2026 (Rapporti 430/2026), Table 1.7:
+# national emission factor for electricity CONSUMPTION in Italy (incl. grid losses and imports), year 2024.
+IT_GRID_KGCO2_PER_KWH = 0.1926
+IT_GRID_SOURCE = ("ISPRA (2026), Settore elettrico: emissioni di CO2 e altri impatti, Rapporti 430/2026, "
+                  "Tab. 1.7, consumption factor 2024 = 192.6 gCO2/kWh. "
+                  "https://www.isprambiente.gov.it/files2026/pubblicazioni/rapporti/r430-2026-2.pdf")
+
+
+def device_kwh_per_day(watts: float = 25.0, hours: float = 4.0) -> float:
+    """Energy used by the edge device per service day (Jetson Orin Nano Super max power = 25 W)."""
+    return watts * hours / 1000.0
+
+
+def device_energy(kwh_per_day: float = 0.1, grid_kgco2_per_kwh: float = IT_GRID_KGCO2_PER_KWH) -> dict:
+    """Device electricity -> kg CO2 per day with the Italian grid consumption factor."""
+    return {
+        "kwh_per_day": round(kwh_per_day, 4),
+        "kg_co2e_per_day": round(kwh_per_day * grid_kgco2_per_kwh, 4),
+        "grid_kgco2_per_kwh": grid_kgco2_per_kwh,
+        "source": IT_GRID_SOURCE,
+    }

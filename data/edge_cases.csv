@@ -1,0 +1,4 @@
+filename,order,true_dish_id,true_leftover_pct,expected_status,note
+edge_napkin_1.jpg,bratwurst_sauerkraut,bratwurst_sauerkraut,42,to_review,SIMULATED napkin pasted over m09_a (food hidden)
+edge_napkin_2.jpg,fish_cauliflower_rice,fish_cauliflower_rice,44,to_review,SIMULATED napkin pasted over m12_a (food hidden)
+edge_offmenu_spaghetti.jpg,chicken_rice_paprika,unknown,100,to_review,real photo: untouched spaghetti not on the menu; order says otherwise

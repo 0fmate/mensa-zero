@@ -38,10 +38,14 @@ def _read_csv(path: str | Path) -> list[dict]:
         return [{k.strip(): (v or "").strip() for k, v in row.items()} for row in csv.DictReader(fh)]
 
 
-def _pct(value: str) -> int | None:
+def _pct(value: str) -> float | None:
+    """Raw percentage (labels can be continuous, e.g. 23)."""
     if value in ("", "None", "null"):
         return None
-    return snap_leftover(float(value))
+    return max(0.0, min(100.0, float(value)))
+
+
+FALSE_CLEAN_MIN_PCT = 12.5  # a true leftover >= 12.5% would round to the 25% bin or more
 
 
 def leftover_stats(pairs: list[tuple[int, int]]) -> dict:
@@ -52,7 +56,7 @@ def leftover_stats(pairs: list[tuple[int, int]]) -> dict:
     return {
         "n": len(pairs),
         "mae_pct_points": round(statistics.mean(errors), 1),
-        "exact_bin_acc": round(sum(e == 0 for e in errors) / len(errors), 3),
+        "exact_bin_acc": round(sum(snap_leftover(t) == snap_leftover(p) for t, p in pairs) / len(pairs), 3),
         "within_25_acc": round(sum(e <= 25 for e in errors) / len(errors), 3),
     }
 
@@ -92,7 +96,7 @@ def eval_pipeline(labels_path: str, pred_path: str, menu_path: str | None) -> di
         if status != "ok" or pred_pct is None or true is None:
             continue
         dish_ok += 1
-        if has_source and pred.get("source") == "detector" and pred_pct == 0 and true > 0:
+        if has_source and pred.get("source") == "detector" and pred_pct == 0 and true >= FALSE_CLEAN_MIN_PCT:
             false_clean.append({"filename": lab["filename"], "dish_id": lab["dish_id"], "true_leftover_pct": true})
         pairs.append((true, pred_pct))
         per_dish_err[lab["dish_id"]].append(abs(true - pred_pct))
@@ -113,7 +117,7 @@ def eval_pipeline(labels_path: str, pred_path: str, menu_path: str | None) -> di
         "sent_to_vlm_pct": (round(100 * sum(p.get("source") in ("vlm", "fallback") for p in preds) / len(preds), 1)
                             if has_source and preds else None),
         "false_clean": len(false_clean) if has_source else None,
-        "false_clean_rate": (round(len(false_clean) / max(1, sum((_pct(lab["leftover_pct"]) or 0) > 0
+        "false_clean_rate": (round(len(false_clean) / max(1, sum((_pct(lab["leftover_pct"]) or 0) >= FALSE_CLEAN_MIN_PCT
                                                                  for lab in labels)), 3)
                              if has_source else None),
         "false_clean_cases": false_clean[:10],
@@ -201,7 +205,7 @@ def to_markdown(result: dict) -> str:
             ("Dish accuracy (right dish found, status ok)",
              f"{result['dish_accuracy']:.0%}" if result["dish_accuracy"] is not None else "n/a"),
             ("Plates sent to VLM", f"{result['sent_to_vlm_pct']}%" if result["sent_to_vlm_pct"] is not None else "n/a"),
-            ("False clean (leftover > 0 but skipped VLM)",
+            ("False clean (true leftover >= 12.5% but skipped VLM)",
              f"{result['false_clean']} ({result['false_clean_rate']:.0%} of plates with leftovers)"
              if result["false_clean"] is not None else "n/a"),
             ("Leftover MAE (% points)", str(lo["mae_pct_points"])),

@@ -237,3 +237,19 @@ def test_vlm_status_field(menu):
     client = FakeClient(json.dumps({"dish_id": "pasta_pomodoro", "leftover_pct": 25, "confidence": 0.3}))
     res = vlm.classify_plate(_crop(), menu.candidates(["pasta_pomodoro"]), client=client)
     assert res.status == "to_review" and res.to_dict()["status"] == "to_review"
+
+
+def test_continuous_leftover_not_snapped(menu, factors):
+    pm = plate_metrics("pasta_pomodoro", 23, menu=menu, factors=factors)
+    assert pm["consumed_pct"] == 77 and pm["wasted_g"] == pytest.approx(57.5)
+
+
+def test_eval_continuous_labels(tmp_path):
+    labels, preds = tmp_path / "l.csv", tmp_path / "p.csv"
+    _write_csv(labels, ["filename", "dish_id", "leftover_pct"], [["a.jpg", "pane", 23], ["b.jpg", "pane", 6]])
+    _write_csv(preds, ["filename", "dish_id", "leftover_pct", "status", "source"],
+               [["a.jpg", "pane", 25, "ok", "vlm"], ["b.jpg", "pane", 0, "ok", "detector"]])
+    res = evaluation.eval_pipeline(str(labels), str(preds), None)
+    assert res["leftover"]["mae_pct_points"] == 4.0          # (2 + 6) / 2
+    assert res["leftover"]["exact_bin_acc"] == 1.0
+    assert res["false_clean"] == 0                            # 6% is below the 12.5% threshold

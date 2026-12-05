@@ -47,6 +47,11 @@ def snap_leftover(pct: float) -> int:
     return min(LEFTOVER_BINS, key=lambda b: abs(b - pct))
 
 
+def clamp_pct(pct: float) -> float:
+    """Keep a percentage in 0..100 without snapping (labels and kitchen corrections can be e.g. 23%)."""
+    return max(0.0, min(100.0, float(pct)))
+
+
 def proxy_to_leftover_pct(food_to_plate_area_ratio: float | None, full_plate_ratio: float = 0.7) -> int | None:
     """Detector fallback: food box area / plate box area -> leftover bin.
 
@@ -136,7 +141,7 @@ def compute_tray(plates: Iterable[Any], menu: Menu, factors: dict[str, EmissionF
                                            0.0, 0.0, 0.0, consumed.to_dict(), "not seen, assumed eaten"))
             continue
 
-        leftover = snap_leftover(leftover)
+        leftover = clamp_pct(leftover)
         finished = 100 - leftover
         consumed = item.nutrition.scaled(finished / 100.0)
         total_nutrition = total_nutrition + consumed
@@ -184,8 +189,9 @@ def format_student_display(tm: TrayMetrics) -> str:
         else:
             lines.append(f" ? {p.name:<24}  under review")
     n = tm.nutrition_consumed
+    fiber = f" · {n['fiber_g']:.0f} g fiber" if n.get("fiber_g") else ""
     lines.append(f"Nutrition: {n['kcal']:.0f} kcal · {n['protein_g']:.0f} g protein · "
-                 f"{n['carbs_g']:.0f} g carbs · {n['fat_g']:.0f} g fat · {n['fiber_g']:.0f} g fiber")
+                 f"{n['carbs_g']:.0f} g carbs · {n['fat_g']:.0f} g fat{fiber}")
     if tm.waste_g > 0:
         lines.append(f"Wasted: {tm.waste_g:.0f} g ≈ {tm.waste_kgco2e:.2f} kg CO2e (≈ €{tm.waste_eur:.2f})")
     else:
@@ -287,7 +293,7 @@ def aggregate_daily(
             continue
 
         item = menu.get(dish_id)
-        leftover = snap_leftover(leftover)
+        leftover = clamp_pct(leftover)
         g = leftover / 100.0 * item.portion_g
         d["evaluated"] += 1
         d["leftover_sum"] += leftover

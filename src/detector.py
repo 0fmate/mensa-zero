@@ -43,10 +43,13 @@ FOOD_MIN_CONF = 0.30
 INSIDE_FRAC = 0.5          # fraction of a food box that must lie inside a plate box
 PLATE_NMS_IOU = 0.6        # merge duplicate plate/bowl boxes
 # Objects365 misses amorphous leftovers (mash, sauce). Second, pixel-level check:
-# fraction of saturated pixels in the inner disc of the crop (plates are mostly
-# white/grey = low saturation). Above RESIDUE_MIN the plate is routed to the VLM.
-RESIDUE_SAT = 0.20
-RESIDUE_MIN = 0.06
+# fraction of inner-disc pixels whose LAB colour is far (> RESIDUE_DIST) from the plate
+# rim's median colour. Above RESIDUE_MIN the plate goes to the VLM.
+# Calibrated on the team's 40 photos (clean_* vs m*): it separates only part of the
+# clean plates (patterned plates look "dirty"), but gives zero false cleans there.
+RESIDUE_DIST = 20.0
+RESIDUE_MIN = 0.64
+NAPKIN_MIN_CONF = 0.5
 
 _MODEL = None
 _DEVICE = None
@@ -112,12 +115,14 @@ def _iou(a, b) -> float:
     return i / u if u else 0.0
 
 
-def residue_fraction(crop: Image.Image, radius: float = 0.4) -> float:
-    small = crop.convert("RGB").resize((128, 128))
-    sat = np.asarray(small.convert("HSV"))[..., 1].astype(np.float32) / 255
+def residue_fraction(crop: Image.Image) -> float:
+    lab = np.asarray(crop.convert("RGB").resize((128, 128)).convert("LAB")).astype(np.float32)
     yy, xx = np.mgrid[0:128, 0:128]
-    disc = ((xx - 64) ** 2 + (yy - 64) ** 2) < (radius * 128) ** 2
-    return float((sat[disc] > RESIDUE_SAT).mean())
+    rr = np.sqrt((xx - 64) ** 2 + (yy - 64) ** 2) / 64
+    inner, ring = rr < 0.6, (rr > 0.75) & (rr < 0.92)
+    ref = np.median(lab[ring], axis=0)
+    dist = np.sqrt(((lab - ref) ** 2).sum(-1))
+    return float((dist[inner] > RESIDUE_DIST).mean())
 
 
 def _is_food(label: str) -> bool:
@@ -161,7 +166,7 @@ def scan_tray(image, threshold: float = DET_THRESHOLD, pad: float = 0.03) -> Tra
         plate_dets = [{"label": "whole_image", "conf": 0.0, "bbox": [0, 0, W, H]}]
 
     foods = [d for d in dets if _is_food(d["label"]) and d["conf"] >= FOOD_MIN_CONF]
-    napkins = [d for d in dets if d["label"] in NAPKIN_LABELS]
+    napkins = [d for d in dets if d["label"] in NAPKIN_LABELS and d["conf"] >= NAPKIN_MIN_CONF]
 
     # Order plates left-to-right, top-to-bottom for stable indices.
     plate_dets.sort(key=lambda d: (d["bbox"][1] // max(H // 3, 1), d["bbox"][0]))

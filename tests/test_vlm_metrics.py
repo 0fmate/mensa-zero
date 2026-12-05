@@ -253,3 +253,32 @@ def test_eval_continuous_labels(tmp_path):
     assert res["leftover"]["mae_pct_points"] == 4.0          # (2 + 6) / 2
     assert res["leftover"]["exact_bin_acc"] == 1.0
     assert res["false_clean"] == 0                            # 6% is below the 12.5% threshold
+
+
+def test_eval_edge_and_clean(tmp_path, monkeypatch):
+    # edge cases judged on status, from predictions
+    labels, preds, edge = tmp_path / "labels.csv", tmp_path / "p.csv", tmp_path / "edge_cases.csv"
+    _write_csv(labels, ["filename", "dish_id", "leftover_pct"], [["a.jpg", "pane", 0]])
+    _write_csv(edge, ["filename", "order", "true_dish_id", "true_leftover_pct", "expected_status", "note"],
+               [["e1.jpg", "pane", "pane", 40, "to_review", "napkin"]])
+    _write_csv(preds, ["filename", "dish_id", "leftover_pct", "status", "source"],
+               [["a.jpg", "pane", 0, "ok", "detector"], ["e1.jpg", "pane", "", "to_review", "vlm"]])
+    res = evaluation.eval_pipeline(str(labels), str(preds), None)
+    assert res["edge_cases"]["passed"] == 1
+
+    # VLM mode: clean plates excluded from dish accuracy, checked for 0%
+    img = tmp_path / "x.jpg"
+    _crop().save(img)
+    crops = tmp_path / "crops.csv"
+    _write_csv(crops, ["crop_path", "dish_id", "leftover_pct", "order"],
+               [[str(img), "pane", 0, "pane|mela"], [str(img), "mela", 50, "pane|mela"]])
+    answers = iter([{"dish_id": "mela", "leftover_pct": 0, "confidence": 0.9},     # clean plate
+                    {"dish_id": "mela", "leftover_pct": 50, "confidence": 0.9}])   # food plate
+    fake = FakeClient("{}")
+    fake.chat = lambda **kw: {"message": {"content": json.dumps(next(answers, {"ok": True}))},
+                              "prompt_eval_count": 1, "eval_count": 1}
+    monkeypatch.setattr(vlm, "make_client", lambda config: fake)
+    monkeypatch.setattr(vlm, "warmup", lambda config, client: 0.0)
+    r = evaluation.eval_vlm(str(crops), str(MENU), None, 0.5)
+    assert r["dish_accuracy"] == 1.0 and r["plates_with_food"] == 1
+    assert r["clean_said_0_pct"] == 1.0

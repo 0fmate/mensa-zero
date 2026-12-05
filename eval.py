@@ -11,6 +11,9 @@ Two modes:
    Plates are matched per tray (filename) by dish_id, since the order is known.
    Saved to docs/eval.json.
 
+3) edge: VLM alone on data/edge_cases.csv, judged only on the expected status.
+     python eval.py edge [--model ...]
+
 2) vlm: evaluate the VLM alone on hand-cropped plates (true dish accuracy, latency, tokens).
      python eval.py vlm --crops data/crops_labels.csv --menu data/menu_today.json [--model qwen3-vl:4b-instruct]
    crops_labels.csv : crop_path,dish_id,leftover_pct,order      (order = dish ids separated by "|")
@@ -124,12 +127,51 @@ def eval_pipeline(labels_path: str, pred_path: str, menu_path: str | None) -> di
         "leftover": leftover_stats(pairs),
         "per_dish_mae": {d: round(statistics.mean(e), 1) for d, e in per_dish_err.items()},
     }
+    edge_path = Path(labels_path).with_name("edge_cases.csv")
+    if edge_path.exists():
+        result["edge_cases"] = _edge_from_predictions(edge_path, preds)
     if menu:
         result["waste_g_true"] = round(true_waste_g, 1)
         result["waste_g_pred"] = round(pred_waste_g, 1)
         result["waste_rel_error"] = (round((pred_waste_g - true_waste_g) / true_waste_g, 3)
                                      if true_waste_g else None)
     return result
+
+
+def _edge_from_predictions(edge_path: Path, preds: list[dict]) -> dict:
+    """Edge cases are judged only on the expected status (e.g. napkin -> to_review)."""
+    by_file = defaultdict(list)
+    for p in preds:
+        by_file[p["filename"]].append(p)
+    cases = []
+    for e in _read_csv(edge_path):
+        got = [p.get("status", "") for p in by_file.get(e["filename"], [])]
+        passed = e["expected_status"] in got
+        cases.append({"filename": e["filename"], "expected": e["expected_status"],
+                      "got": got or ["missing"], "passed": passed, "note": e.get("note", "")})
+    return {"passed": sum(c["passed"] for c in cases), "total": len(cases), "cases": cases}
+
+
+# ---------------------------------------------------------------------------
+# Mode 3: edge cases with the VLM alone
+# ---------------------------------------------------------------------------
+
+def eval_edge(edge_path: str, menu_path: str, model: str | None, photos_dir: str = "data/photos") -> dict:
+    from src.vlm import VLMConfig, classify_plate, make_client
+
+    menu = load_menu(menu_path)
+    config = VLMConfig(model=model) if model else VLMConfig()
+    client = make_client(config)
+    cases = []
+    for e in _read_csv(edge_path):
+        order = [d for d in e["order"].split("|") if d]
+        res = classify_plate(Path(photos_dir) / e["filename"], menu.candidates(order), config, client)
+        cases.append({"filename": e["filename"], "expected": e["expected_status"], "got": res.status,
+                      "passed": res.status == e["expected_status"], "dish_id": res.dish_id,
+                      "leftover_pct": res.leftover_pct, "confidence": res.confidence,
+                      "error": res.error, "note": e.get("note", "")})
+    return {"mode": "edge", "model": config.model, "passed": sum(c["passed"] for c in cases),
+            "total": len(cases), "cases": cases}
 
 
 # ---------------------------------------------------------------------------
@@ -146,6 +188,8 @@ def eval_vlm(crops_path: str, menu_path: str, model: str | None, min_conf: float
     warm_ms = warmup(config, client)
 
     dish_correct = n_ok = n_review = 0
+    n_with_food = 0
+    clean_pairs = []
     pairs, latencies, p_tokens, o_tokens = [], [], [], []
     confusion = Counter()
     errors = []
@@ -163,10 +207,16 @@ def eval_vlm(crops_path: str, menu_path: str, model: str | None, min_conf: float
         n_ok += 1
         if needs_review(res, min_conf):
             n_review += 1
+        true = _pct(row["leftover_pct"])
+        if true == 0:
+            # clean plate: the dish cannot be recognised, only check that the VLM says ~0% left
+            if res.leftover_pct is not None:
+                clean_pairs.append((true, res.leftover_pct))
+            continue
+        n_with_food += 1
         confusion[(row["dish_id"], res.dish_id)] += 1
         if res.dish_id == row["dish_id"]:
             dish_correct += 1
-            true = _pct(row["leftover_pct"])
             if true is not None and res.leftover_pct is not None:
                 pairs.append((true, res.leftover_pct))
 
@@ -178,7 +228,11 @@ def eval_vlm(crops_path: str, menu_path: str, model: str | None, min_conf: float
         "crops": n,
         "warmup_ms": round(warm_ms),
         "ok_rate": round(n_ok / n, 3) if n else None,
-        "dish_accuracy": round(dish_correct / n, 3) if n else None,
+        "dish_accuracy": round(dish_correct / n_with_food, 3) if n_with_food else None,
+        "plates_with_food": n_with_food,
+        "clean_plates": len(clean_pairs),
+        "clean_said_0_pct": (round(sum(p == 0 for _, p in clean_pairs) / len(clean_pairs), 3)
+                             if clean_pairs else None),
         "review_rate": round(n_review / n, 3) if n else None,
         "leftover_on_correct_dish": leftover_stats(pairs),
         "latency_ms_mean": round(statistics.mean(latencies)) if latencies else None,
@@ -215,12 +269,25 @@ def to_markdown(result: dict) -> str:
         ]
         if "waste_g_true" in result:
             rows.append(("Total waste true vs predicted (g)", f"{result['waste_g_true']} vs {result['waste_g_pred']}"))
+        if "edge_cases" in result:
+            ec = result["edge_cases"]
+            rows.append(("Edge cases (expected status)", f"{ec['passed']} / {ec['total']} passed"))
+    elif result["mode"] == "edge":
+        rows.append(("Model", result["model"]))
+        rows.append(("Edge cases passed", f"{result['passed']} / {result['total']}"))
+        for c in result["cases"]:
+            rows.append((c["filename"], f"expected {c['expected']}, got {c['got']} "
+                                        f"(dish {c['dish_id']}, conf {c['confidence']:.2f})"))
     else:
         lo = result["leftover_on_correct_dish"]
         rows += [
             ("Model", result["model"]),
             ("Crops", str(result["crops"])),
-            ("Dish accuracy", f"{result['dish_accuracy']:.0%}" if result["dish_accuracy"] is not None else "n/a"),
+            ("Dish accuracy (plates with food)",
+             f"{result['dish_accuracy']:.0%}" if result["dish_accuracy"] is not None else "n/a"),
+            ("Clean plates answered 0%",
+             f"{result['clean_said_0_pct']:.0%} of {result['clean_plates']}"
+             if result["clean_said_0_pct"] is not None else "n/a"),
             ("Leftover MAE (% points)", str(lo["mae_pct_points"])),
             ("Within ±25 points", f"{lo['within_25_acc']:.0%}" if lo["within_25_acc"] is not None else "n/a"),
             ("Sent to review", f"{result['review_rate']:.0%}" if result["review_rate"] is not None else "n/a"),
@@ -246,8 +313,16 @@ def main() -> None:
     p2.add_argument("--model", default=None)
     p2.add_argument("--min-conf", type=float, default=0.5)
 
+    p3 = sub.add_parser("edge", help="VLM alone on the edge cases (expected status only)")
+    p3.add_argument("--edge", default="data/edge_cases.csv")
+    p3.add_argument("--menu", default="data/menu_today.json")
+    p3.add_argument("--model", default=None)
+
     args = parser.parse_args()
-    if args.mode == "pipeline":
+    if args.mode == "edge":
+        result = eval_edge(args.edge, args.menu, args.model)
+        out = RESULTS_DIR / f"eval_edge_{result['model'].replace(':', '_').replace('/', '_')}.json"
+    elif args.mode == "pipeline":
         menu_path = args.menu if Path(args.menu).exists() else None
         result = eval_pipeline(args.labels, args.pred, menu_path)
         out = RESULTS_DIR / "eval.json"

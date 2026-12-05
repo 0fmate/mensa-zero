@@ -83,8 +83,12 @@ def load_photo_samples(n: int):
         rows = list(csv.DictReader(f))
     # one photo per dish (the _a shots) + the clean plates, so the cascade's skip path is measured
     rows = [r for r in rows if not r["filename"].endswith("_b.jpg")]
+    clean = [r for r in rows if r["filename"].startswith("clean")]
+    food = [r for r in rows if not r["filename"].startswith("clean")]
+    n_clean = min(len(clean), n // 2)
+    rows = food[: n - n_clean] + clean[:n_clean]  # half food, half clean (a real tray return mix)
     samples = []
-    for r in rows[:n]:
+    for r in rows:
         img = Image.open(ROOT / "data" / "photos" / r["filename"]).convert("RGB")
         samples.append({"bonid": r["filename"], "dish_id": r["dish_id"],
                         "gt_leftover": float(r["leftover_pct"]), "image": img})

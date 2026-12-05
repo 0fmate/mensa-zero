@@ -74,6 +74,21 @@ class RamSampler:
         self._t.join()
 
 
+def load_photo_samples(n: int):
+    """Team photos (data/photos + data/labels.csv) with the real menu_today.json."""
+    from src.pipeline import get_menu
+
+    menu = get_menu()
+    with open(ROOT / "data" / "labels.csv") as f:
+        rows = list(csv.DictReader(f))
+    samples = []
+    for r in rows[:n]:
+        img = Image.open(ROOT / "data" / "photos" / r["filename"]).convert("RGB")
+        samples.append({"bonid": r["filename"], "dish_id": r["dish_id"],
+                        "gt_leftover": float(r["leftover_pct"]), "image": img})
+    return samples, menu
+
+
 def load_samples(n: int):
     """One image per distinct tray (bonid). Ground truth leftover = portion-weighted mean."""
     rows = [r for p in PARQUETS for r in pq.read_table(p).to_pylist()]
@@ -167,14 +182,16 @@ def summarize(mode, rows, ram, trays_per_day):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--n", type=int, default=16)
+    ap.add_argument("--n", type=int, default=32)
+    ap.add_argument("--parquet", action="store_true", help="use data/raw parquet instead of data/photos")
     ap.add_argument("--model", default=VLM_MODEL)
     ap.add_argument("--modes", default="baseline,middle,cascade")
     ap.add_argument("--trays-per-day", type=int, default=1000)
     args = ap.parse_args()
     default_model = VLM_MODEL
 
-    samples, menu = load_samples(args.n)
+    use_photos = (ROOT / "data" / "labels.csv").exists() and not args.parquet
+    samples, menu = load_photo_samples(args.n) if use_photos else load_samples(args.n)
     print(f"{len(samples)} trays, full menu = {len(menu.items)} dishes, model {args.model}")
     t = time.perf_counter()
     detector.load_detector()
@@ -202,7 +219,7 @@ def main():
     out = {
         "model": args.model, "device": "MacBook Air M2 8GB", "detector": detector.MODEL_NAME,
         "trays": len(samples), "full_menu_size": len(menu.items), "trays_per_day": args.trays_per_day,
-        "dataset": "data/raw train+test, one photo per tray (bonid)",
+        "dataset": "data/photos + data/labels.csv" if use_photos else "data/raw parquet, one photo per tray",
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"), "modes": summaries,
     }
     tag = "" if args.model == default_model else "_" + args.model.replace(":", "-").replace("/", "-")

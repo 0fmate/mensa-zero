@@ -32,6 +32,7 @@ VLM_MODEL = os.environ.get("MENSA_VLM_MODEL", "qwen3-vl:2b-instruct")
 
 _MENU: Menu | None = None
 _FACTORS = None
+LAST_WARMUP: dict = {}
 
 
 def vlm_config(model: str | None = None) -> vlm.VLMConfig:
@@ -53,8 +54,9 @@ def get_factors():
     return _FACTORS
 
 
-def warmup(model: str | None = None) -> dict:
-    """Load Focoos and the VLM into memory so the first tray is fast. Returns seconds."""
+def warmup(model: str | None = None) -> float:
+    """Load Focoos and the VLM into memory so the first tray is fast. Returns total seconds;
+    details (detector_s, vlm_s, vlm_error) are kept in LAST_WARMUP."""
     from PIL import Image
 
     t0 = time.perf_counter()
@@ -69,7 +71,8 @@ def warmup(model: str | None = None) -> dict:
     except Exception as e:  # never block app start; first tray will load it instead
         err = f"{type(e).__name__}: {e}"
     t2 = time.perf_counter()
-    return {"detector_s": round(t1 - t0, 2), "vlm_s": round(t2 - t1, 2), "vlm_error": err}
+    LAST_WARMUP.update(detector_s=round(t1 - t0, 2), vlm_s=round(t2 - t1, 2), vlm_error=err)
+    return round(t2 - t0, 2)
 
 
 def _vlm_dict(r: vlm.VLMResult) -> dict:
@@ -156,6 +159,6 @@ if __name__ == "__main__":
     import json
     import sys
 
-    print(warmup())
+    print(warmup(), LAST_WARMUP)
     order = sys.argv[2:] or get_menu().ids()[:2]
     print(json.dumps(process_tray(sys.argv[1], order), indent=1, default=str))

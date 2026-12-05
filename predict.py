@@ -23,6 +23,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--labels", default="data/labels.csv")
     ap.add_argument("--orders", default="data/crops_labels.csv")
+    ap.add_argument("--edge", default="data/edge_cases.csv")
     ap.add_argument("--out", default="results/predictions.csv")
     ap.add_argument("--model", default=None)
     args = ap.parse_args()
@@ -33,10 +34,16 @@ def main():
             orders[Path(r["crop_path"]).name] = [d for d in r["order"].split("|") if d]
 
     print("warmup", warmup(args.model))
-    rows = []
+    jobs = []
     for r in csv.DictReader(open(ROOT / args.labels)):
-        fn = r["filename"]
-        order = orders.get(fn) or [r["dish_id"]]
+        jobs.append((r["filename"], orders.get(r["filename"]) or [r["dish_id"]], r["dish_id"], r["leftover_pct"]))
+    if (ROOT / args.edge).exists():
+        for r in csv.DictReader(open(ROOT / args.edge)):
+            jobs.append((r["filename"], [d for d in r["order"].split("|") if d],
+                         r["true_dish_id"], r["true_leftover_pct"]))
+
+    rows = []
+    for fn, order, true_dish, true_left in jobs:
         res = process_tray(ROOT / "data" / "photos" / fn, order, tray_id=Path(fn).stem, model=args.model)
         seen = [p for p in res["plates"] if p["status"] != "not_seen"]
         p = seen[0] if seen else res["plates"][0]
@@ -48,7 +55,7 @@ def main():
             "vlm_ms": res["vlm_ms"], "total_ms": res["total_ms"],
             "prompt_tokens": res["prompt_tokens"], "output_tokens": res["output_tokens"],
         })
-        print(f"{fn}: {p['dish_id']} ({r['dish_id']}) left={p['leftover_pct']} ({r['leftover_pct']}) "
+        print(f"{fn}: {p['dish_id']} ({true_dish}) left={p['leftover_pct']} ({true_left}) "
               f"{p['status']}/{p['source']} {res['total_ms']:.0f} ms", flush=True)
 
     out = ROOT / args.out

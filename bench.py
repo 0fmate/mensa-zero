@@ -81,6 +81,8 @@ def load_photo_samples(n: int):
     menu = get_menu()
     with open(ROOT / "data" / "labels.csv") as f:
         rows = list(csv.DictReader(f))
+    # one photo per dish (the _a shots) + the clean plates, so the cascade's skip path is measured
+    rows = [r for r in rows if not r["filename"].endswith("_b.jpg")]
     samples = []
     for r in rows[:n]:
         img = Image.open(ROOT / "data" / "photos" / r["filename"]).convert("RGB")
@@ -196,7 +198,9 @@ def main():
     t = time.perf_counter()
     detector.load_detector()
     detector.scan_tray(samples[0]["image"])
-    vlm.warmup(vlm_config(args.model))
+    from src.pipeline import LAST_WARMUP, warmup as pipeline_warmup
+    pipeline_warmup(args.model)  # long timeout for the cold model load
+    print("warmup detail", LAST_WARMUP)
     print(f"warmup {time.perf_counter() - t:.1f}s")
 
     DOCS.mkdir(exist_ok=True)

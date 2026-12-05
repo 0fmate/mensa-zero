@@ -29,6 +29,7 @@ except ImportError:  # pragma: no cover
 
 LEFTOVER_BINS = (0, 25, 50, 75, 100)
 STATUS_OK, STATUS_REVIEW, STATUS_NOT_SEEN = "ok", "to_review", "not_seen"
+STATUS_CLEAN = "clean"  # used by the matcher for detector-only clean plates (treated like "ok")
 
 
 def _field(obj: Any, name: str, default: Any = None) -> Any:

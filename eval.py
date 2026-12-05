@@ -48,6 +48,7 @@ def _pct(value: str) -> float | None:
     return max(0.0, min(100.0, float(value)))
 
 
+GOOD_STATUSES = ("ok", "clean")
 FALSE_CLEAN_MIN_PCT = 12.5  # a true leftover >= 12.5% would round to the 25% bin or more
 
 
@@ -96,7 +97,8 @@ def eval_pipeline(labels_path: str, pred_path: str, menu_path: str | None) -> di
         status = pred.get("status", "ok") or "ok"
         statuses[status] += 1
         pred_pct = _pct(pred.get("leftover_pct", ""))
-        if status != "ok" or pred_pct is None or true is None:
+        # The matcher marks detector-only clean plates as status "clean"
+        if status not in GOOD_STATUSES or pred_pct is None or true is None:
             continue
         dish_ok += 1
         if has_source and pred.get("source") == "detector" and pred_pct == 0 and true >= FALSE_CLEAN_MIN_PCT:

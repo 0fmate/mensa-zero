@@ -282,3 +282,14 @@ def test_eval_edge_and_clean(tmp_path, monkeypatch):
     r = evaluation.eval_vlm(str(crops), str(MENU), None, 0.5)
     assert r["dish_accuracy"] == 1.0 and r["plates_with_food"] == 1
     assert r["clean_said_0_pct"] == 1.0
+
+
+def test_status_clean_from_matcher(tmp_path, menu, factors):
+    labels, preds = tmp_path / "l.csv", tmp_path / "p.csv"
+    _write_csv(labels, ["filename", "dish_id", "leftover_pct"], [["c.jpg", "pane", 0], ["d.jpg", "pane", 30]])
+    _write_csv(preds, ["filename", "dish_id", "leftover_pct", "status", "source"],
+               [["c.jpg", "pane", 0, "clean", "detector"], ["d.jpg", "pane", 0, "clean", "detector"]])
+    res = evaluation.eval_pipeline(str(labels), str(preds), None)
+    assert res["evaluated_ok"] == 2 and res["false_clean"] == 1
+    tm = tray_metrics([{"dish_id": "pane", "leftover_pct": 0, "status": "clean"}], menu=menu, factors=factors)
+    assert tm["consumed_pct"] == 100 and tm["wasted_g"] == 0

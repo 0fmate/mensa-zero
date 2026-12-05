@@ -3,24 +3,28 @@
   "labeled_plates": 40,
   "trays": 40,
   "status_counts": {
-    "ok": 11,
-    "missing": 29
+    "ok": 19,
+    "to_review": 14,
+    "missing": 6,
+    "clean": 1
   },
-  "coverage": 0.275,
-  "evaluated_ok": 11,
-  "dish_accuracy": 0.275,
-  "sent_to_vlm_pct": 97.7,
+  "coverage": 0.85,
+  "evaluated_ok": 20,
+  "dish_accuracy": 0.5,
+  "sent_to_vlm_pct": 88.4,
   "false_clean": 0,
   "false_clean_rate": 0.0,
   "false_clean_cases": [],
   "leftover": {
-    "n": 11,
-    "mae_pct_points": 18.1,
-    "exact_bin_acc": 0.455,
-    "within_25_acc": 0.727
+    "n": 20,
+    "mae_pct_points": 19.1,
+    "exact_bin_acc": 0.5,
+    "within_25_acc": 0.7
   },
   "per_dish_mae": {
     "chicken_beans_mash": 39.5,
+    "chicken_fricassee_rice": 41.0,
+    "chicken_rice_paprika": 44.0,
     "chicken_curry_potatoes": 31.0,
     "chicken_peas_mash": 3.0,
     "chicken_potatoes_peas": 5.0,
@@ -28,10 +32,12 @@
     "bratwurst_redcabbage": 19.0,
     "schnitzel_mushroom": 12.0,
     "fish_cauliflower_rice": 6.0,
-    "lentil_stew_sausage": 18.0
+    "lentil_stew_sausage": 30.5,
+    "pork_roast_sauerkraut": 25.0,
+    "potato_pancakes_applesauce": 0.0
   },
   "edge_cases": {
-    "passed": 1,
+    "passed": 2,
     "total": 3,
     "cases": [
       {
@@ -47,9 +53,9 @@
         "filename": "edge_napkin_2.jpg",
         "expected": "to_review",
         "got": [
-          "clean"
+          "to_review"
         ],
-        "passed": false,
+        "passed": true,
         "note": "SIMULATED napkin pasted over m12_a (food hidden)"
       },
       {
@@ -63,7 +69,7 @@
       }
     ]
   },
-  "waste_g_true": 1456.9,
-  "waste_g_pred": 2148.5,
-  "waste_rel_error": 0.475
+  "waste_g_true": 2316.4,
+  "waste_g_pred": 3639.0,
+  "waste_rel_error": 0.571
 }

@@ -1,0 +1,5 @@
+ollama
+opencv-python
+gradio
+pillow
+focoos @ git+https://github.com/FocoosAI/focoos

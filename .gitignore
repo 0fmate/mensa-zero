@@ -1,0 +1,22 @@
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+
+# Pesi dei modelli e file grandi
+*.pth
+*.onnx
+*.pt
+models/
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Segreti
+.env
+
+# Materiale personale
+*.pdf

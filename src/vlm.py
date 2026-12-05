@@ -1,7 +1,7 @@
 """Vision-language stage of Mensa Zero: plate crop -> dish + leftover estimate.
 
 
-Runs locally through Ollama (default model: qwen3-vl:2b). The answer is forced into a JSON schema
+Runs locally through Ollama (default model: qwen3-vl:2b-instruct). The answer is forced into a JSON schema
 whose `dish_id` enum contains only the candidate dishes (the student's order) plus "unknown",
 so it always parses and can never name a dish the student did not take.
 
@@ -33,7 +33,7 @@ UNKNOWN = "unknown"
 
 @dataclass
 class VLMConfig:
-    model: str = "qwen3-vl:2b"            # comparison only: "qwen3-vl:4b-instruct"
+    model: str = "qwen3-vl:2b-instruct"   # plain "qwen3-vl:2b" ignores think=False and answers empty; comparison: "qwen3-vl:4b-instruct"
     host: str | None = None               # None -> OLLAMA_HOST or http://localhost:11434
     max_side_px: int = 768                # crops are downscaled to this size before sending
     jpeg_quality: int = 90

@@ -1,0 +1,21 @@
+mode,bonid,total_ms,detector_ms,vlm_ms,vlm_calls,prompt_tokens,output_tokens,pred_dish,gt_dish,pred_leftover,gt_leftover,n_plates,routes,error
+baseline,m01_a.jpg,12121.900290999974,0.0,12121.712917000195,1,0,0,unknown,chicken_beans_mash,0,23.0,,,"JSONDecodeError: Expecting ',' delimiter: line 32 column 6 (char 643)"
+baseline,m02_a.jpg,9564.886916999967,0.0,9564.74404200003,1,1792,43,unknown,pollock_spaetzle,100,15.0,,,
+baseline,m03_a.jpg,15193.284917000028,0.0,15193.156874999886,1,0,0,unknown,roast_beef_redcabbage,0,12.0,,,"JSONDecodeError: Expecting ',' delimiter: line 32 column 6 (char 643)"
+baseline,m04_a.jpg,15658.363792000046,0.0,15658.223249999992,1,0,0,unknown,chicken_fricassee_rice,0,9.0,,,"JSONDecodeError: Expecting ',' delimiter: line 32 column 6 (char 637)"
+baseline,m05_a.jpg,10400.340499999857,0.0,10400.200415999961,1,1792,40,unknown,chicken_rice_paprika,100,6.0,,,
+baseline,clean_01.jpg,11326.161334000062,0.0,11326.07525000003,1,0,0,unknown,chicken_curry_potatoes,0,0.0,,,"JSONDecodeError: Expecting ',' delimiter: line 42 column 6 (char 843)"
+baseline,clean_02.jpg,6744.769832999964,0.0,6744.515708000108,1,1736,38,unknown,schnitzel_mushroom,0,0.0,,,
+baseline,clean_03.jpg,7907.0443340001475,0.0,7906.73504099982,1,0,0,unknown,pork_roast_sauerkraut,0,0.0,,,"JSONDecodeError: Expecting ',' delimiter: line 37 column 6 (char 745)"
+baseline,clean_04.jpg,2092.2095420000915,0.0,2091.9867089999116,1,1748,40,unknown,potato_pancakes_applesauce,100,0.0,,,
+baseline,clean_05.jpg,8627.91270899993,0.0,8627.757083000006,1,0,0,unknown,bratwurst_redcabbage,0,0.0,,,"JSONDecodeError: Expecting ',' delimiter: line 37 column 6 (char 745)"
+cascade,m01_a.jpg,10522.0,7499.4,2928.9,1,1297,36,chicken_beans_mash,chicken_beans_mash,50,23.0,1,ok,
+cascade,m02_a.jpg,3154.2,708.3,2407.3,1,1336,29,unknown,pollock_spaetzle,0,15.0,1,"to_review,not_seen",
+cascade,m03_a.jpg,5128.4,407.5,4465.5,1,1303,29,unknown,roast_beef_redcabbage,0,12.0,1,"to_review,not_seen",
+cascade,m04_a.jpg,3893.8,451.3,3390.4,1,1298,37,chicken_fricassee_rice,chicken_fricassee_rice,50,9.0,1,ok,
+cascade,m05_a.jpg,5508.1,2221.8,3226.1,1,1297,29,unknown,chicken_rice_paprika,0,6.0,1,"to_review,not_seen",
+cascade,clean_01.jpg,1674.9,1604.4,0.0,0,0,0,chicken_curry_potatoes,chicken_curry_potatoes,0,0.0,1,clean,
+cascade,clean_02.jpg,2990.9,263.7,2655.4,1,1304,30,unknown,schnitzel_mushroom,50,0.0,1,"to_review,not_seen",
+cascade,clean_03.jpg,1944.5,1804.3,0.0,0,0,0,pork_roast_sauerkraut,pork_roast_sauerkraut,0,0.0,1,clean,
+cascade,clean_04.jpg,347.2,279.2,0.0,0,0,0,potato_pancakes_applesauce,potato_pancakes_applesauce,0,0.0,1,clean,
+cascade,clean_05.jpg,3400.5,196.7,3131.0,1,1293,30,unknown,bratwurst_redcabbage,50,0.0,1,"to_review,not_seen",

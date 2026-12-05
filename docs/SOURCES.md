@@ -44,3 +44,9 @@ resized to max 1280 px. The dish_id in labels.csv is the dish assumed ordered (a
 - edge_offmenu_spaghetti.jpg: [Spaghetti-prepared.jpg](https://commons.wikimedia.org/wiki/File:Spaghetti-prepared.jpg), Wikimedia Commons, public domain.
 
 Slide line: "Clean plates and edge cases: photos from Wikimedia Commons (CC0, CC BY, CC BY-SA; authors in docs/SOURCES.md); napkin cases simulated."
+
+## Food waste figures (slide 1)
+- UNEP (2024), Food Waste Index Report 2024: 1.05 billion t wasted in 2022; food service 290 Mt = 28%, 36 kg/capita/year.
+  https://www.unep.org/resources/publication/food-waste-index-report-2024
+- Plate waste in Italian primary school canteens, 78 schools: ~90 g/day per pupil. Sustainability 17(17), 7836 (2025),
+  https://doi.org/10.3390/su17177836 (figure from the abstract; check before quoting).

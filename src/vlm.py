@@ -127,8 +127,12 @@ def build_plate_prompt(candidates: Sequence[Any]) -> str:
         "You see ONE plate or bowl photographed at a university canteen tray return.\n"
         "The student ordered these dishes:\n"
         f"{_candidate_lines(candidates)}\n\n"
+        "This plate almost certainly holds one of these ordered dishes, possibly half eaten, "
+        "so only leftovers may be visible.\n"
         "Tasks:\n"
-        "1. dish_id: which ordered dish was served on this plate. Use \"unknown\" if none matches.\n"
+        "1. dish_id: the ordered dish that best matches what is left on the plate (look at colours, sauce, "
+        "side vegetables). Pick the closest ordered dish even if you are not sure. "
+        "Use \"unknown\" ONLY if the plate clearly holds a different food that was not ordered.\n"
         "2. leftover_pct: how much of the ORIGINAL portion is still on the plate: "
         "0 (finished), 25, 50, 75 or 100 (untouched). Ignore sauce smears, bones, peels and napkins.\n"
         "3. confidence: from 0 to 1. Use a low value if food is hidden (e.g. under a napkin) or the image is unclear.\n"
@@ -302,7 +306,12 @@ def classify_tray_full(image: Any, candidates: Sequence[Any], config: VLMConfig 
 
 
 def needs_review(result: VLMResult, min_confidence: float = 0.5) -> bool:
-    return (not result.ok) or result.dish_id == UNKNOWN or result.confidence < min_confidence
+    if not result.ok:
+        return True
+    if result.leftover_pct == 0 and result.dish_id == UNKNOWN:
+        # empty plate: nothing left to recognise, the matcher assigns the dish by elimination
+        return False
+    return result.dish_id == UNKNOWN or result.confidence < min_confidence
 
 
 def warmup(config: VLMConfig | None = None, client: Any = None) -> float:

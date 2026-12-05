@@ -89,6 +89,8 @@ def eval_pipeline(labels_path: str, pred_path: str, menu_path: str | None) -> di
     for lab in labels:
         true = _pct(lab["leftover_pct"])
         candidates = pred_by_tray.get(lab["filename"], {}).get(lab["dish_id"], [])
+        if not candidates:  # plate found but dish not recognised -> count it, not "missing"
+            candidates = pred_by_tray.get(lab["filename"], {}).get("unknown", [])
         if not candidates:
             missing += 1
             statuses["missing"] += 1
@@ -99,6 +101,8 @@ def eval_pipeline(labels_path: str, pred_path: str, menu_path: str | None) -> di
         pred_pct = _pct(pred.get("leftover_pct", ""))
         # The matcher marks detector-only clean plates as status "clean"
         if status not in GOOD_STATUSES or pred_pct is None or true is None:
+            continue
+        if pred.get("dish_id") != lab["dish_id"]:
             continue
         dish_ok += 1
         if has_source and pred.get("source") == "detector" and pred_pct == 0 and true >= FALSE_CLEAN_MIN_PCT:

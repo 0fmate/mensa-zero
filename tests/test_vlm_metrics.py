@@ -143,7 +143,7 @@ def test_classify_plate_ok(menu):
 
 
 def test_classify_plate_out_of_order_dish_becomes_unknown(menu):
-    client = FakeClient('Sure! {"dish_id": "mela", "leftover_pct": 0, "confidence": 0.8}')
+    client = FakeClient('Sure! {"dish_id": "mela", "leftover_pct": 50, "confidence": 0.8}')
     res = vlm.classify_plate(_crop(), menu.candidates(["pasta_pomodoro"]), client=client)
     assert res.ok and res.dish_id == "unknown" and vlm.needs_review(res)
 
@@ -293,3 +293,9 @@ def test_status_clean_from_matcher(tmp_path, menu, factors):
     assert res["evaluated_ok"] == 2 and res["false_clean"] == 1
     tm = tray_metrics([{"dish_id": "pane", "leftover_pct": 0, "status": "clean"}], menu=menu, factors=factors)
     assert tm["consumed_pct"] == 100 and tm["wasted_g"] == 0
+
+
+def test_empty_plate_unknown_dish_is_not_review(menu):
+    client = FakeClient(json.dumps({"dish_id": "unknown", "leftover_pct": 0, "confidence": 0.8}))
+    res = vlm.classify_plate(_crop(), menu.candidates(["pasta_pomodoro", "pane"]), client=client)
+    assert res.status == "ok"

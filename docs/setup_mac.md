@@ -24,8 +24,8 @@ ollama pull qwen3-vl:4b      # OPTIONAL, quality comparison only, needs disk + R
 
 ## 3. Code + Python env (~1–1.5 GB)
 ```bash
-git clone https://github.com/0fmate/callme-champ-hackathon.git
-cd callme-champ-hackathon
+git clone https://github.com/0fmate/mensa-zero.git
+cd mensa-zero
 uv venv --python 3.12
 uv pip install -r requirements.txt
 uv cache clean               # frees the duplicate download cache

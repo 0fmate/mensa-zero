@@ -1,7 +1,14 @@
-ollama
-opencv-python
-gradio
-pillow
-pandas
-pyarrow
-focoos @ git+https://github.com/FocoosAI/focoos
+# Python 3.11 or 3.12 (Focoos does not support 3.13).
+# Tested on Windows 11 (Python 3.11, GTX 1650 Ti) and macOS (Python 3.12, M2 8 GB).
+# NVIDIA GPU on Windows: reinstall torch/torchvision from the CUDA index, see README.
+focoos @ git+https://github.com/FocoosAI/focoos@26a898674edb972b3efaaca2f31dfba08eaf84c6
+torch==2.7.1
+torchvision==0.22.1
+ollama==0.6.5
+gradio==5.31.0
+opencv-python==4.11.0.86
+pillow==10.2.0
+numpy==2.2.6
+pandas==2.3.3
+pyarrow==26.0.1
+psutil==7.0.0

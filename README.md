@@ -191,6 +191,7 @@ Team RAGù:
 - [Luca Celentano](https://github.com/LucaCelentano3): detection, pipeline and benchmark
 - [Gerardo Rainone](https://github.com/grainone28): VLM, metrics and evaluation
 
+
 The choice of detector and VLM was made together, based on the hardware. Every part was reviewed by the whole team.
 
 ## Licence

@@ -1,10 +1,10 @@
-"""Fix per GTX 1650 Ti (serie GTX 16xx).
+"""Fix for NVIDIA GTX 16xx GPUs (e.g. GTX 1650 Ti).
 
-Focoos fa girare l'inferenza in fp16 sulla GPU: su questa scheda produce
-risultati vuoti ("No detections!"). Importando questo file PRIMA di focoos
-si forza la precisione piena (fp32), che funziona ed è comunque veloce.
+Focoos runs inference in fp16 on the GPU: on these cards it returns empty
+results ("No detections!"). Importing this module BEFORE focoos forces full
+precision (fp32), which works and is still fast.
 
-Uso, come prima riga dello script:
+Usage, as the first import of the script:
     import gpu_fix  # noqa: F401
     from focoos import ModelManager
 """

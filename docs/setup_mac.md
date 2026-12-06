@@ -1,9 +1,8 @@
 # Mensa Zero — setup on MacBook Air M2 (8 GB)
 
-Context: team project "Mensa Zero" (plate-waste scanner, CaLLMe Champ hackathon, today).
-Repo: https://github.com/0fmate/callme-champ-hackathon
-Goal of this machine: run Focoos (detector) + Ollama (VLM) on Apple Silicon and measure them,
-as a stand-in for the 8 GB Jetson Orin Nano target. Python 3.12 only (Focoos does NOT support 3.13).
+The benchmark in `docs/bench.json` was measured on this machine: Focoos (detector) + Ollama (VLM)
+on Apple Silicon, as a stand-in for an 8 GB edge device such as the Jetson Orin Nano.
+Python 3.12 (Focoos does not support 3.13).
 
 ## Disk budget (check first)
 - Minimum (2B VLM only): ~4.5–5 GB. With the 4B comparison model: ~8 GB.
@@ -19,7 +18,7 @@ Ollama: install the macOS app from https://ollama.com/download (or `brew install
 
 ## 2. Models (~2 GB, +3.3 GB optional)
 ```bash
-ollama pull qwen3-vl:2b
+ollama pull qwen3-vl:2b-instruct
 ollama pull qwen3-vl:4b      # OPTIONAL, quality comparison only, needs disk + RAM
 ```
 
@@ -28,7 +27,7 @@ ollama pull qwen3-vl:4b      # OPTIONAL, quality comparison only, needs disk + R
 git clone https://github.com/0fmate/callme-champ-hackathon.git
 cd callme-champ-hackathon
 uv venv --python 3.12
-uv pip install -r requirements.txt pandas pyarrow
+uv pip install -r requirements.txt
 uv cache clean               # frees the duplicate download cache
 ```
 Note: `gpu_fix.py` is only for NVIDIA GTX 16xx GPUs. Do not import it on the Mac.
@@ -52,9 +51,9 @@ t = time.time(); d = m.infer(img, threshold=0.4); print(f"latency {time.time()-t
 EOF
 
 # VLM: answers about an image, prints speed
-ollama run qwen3-vl:2b --verbose "Describe this image in one sentence: /full/path/to/a/photo.jpg"
+ollama run qwen3-vl:2b-instruct --verbose "Describe this image in one sentence: /full/path/to/a/photo.jpg"
 ```
-If qwen3-vl prints a long reasoning block, call it from Python with `ollama.chat(..., think=False)`.
+Use the `-instruct` variant: the plain `qwen3-vl:2b` returns empty answers when called with `think=False`.
 
 ## 5. Dataset — OPTIONAL: the 32 evaluation photos, menu and labels are already in the repo
 Only needed to regenerate them with `python scripts/prepare_dataset.py` (~128 MB download, CC BY 4.0).
@@ -65,12 +64,3 @@ curl -L -O https://huggingface.co/datasets/AI-ServicesBB/food-waste-dataset/reso
 cd ../..
 ```
 `data/raw/` and `*.parquet` are git-ignored: never commit the dataset.
-
-## 6. Report back to the team
-Free disk after install, MPS true/false, Focoos latency + matching class names,
-qwen3-vl:2b eval rate (tokens/s) and total time, peak memory (Activity Monitor → Memory, watch "Swap Used").
-
-## Rules
-- Never commit `.venv/`, `data/raw/`, model weights.
-- Commit messages: plain text, no AI co-author lines.
-- Each person edits only their own files; `git pull` before every push.

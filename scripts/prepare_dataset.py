@@ -9,7 +9,7 @@ Outputs (deterministic, so every teammate can regenerate them):
   data/menu_today.json      16 dishes, flat format read by src/menu.py
   data/labels.csv           filename,dish_id,leftover_pct  (true leftover = returned g / served g)
 
-Run (after downloading the two parquet files into data/raw/, see SETUP_MAC.md section 5):
+Run (after downloading the two parquet files into data/raw/, see README, "Regenerate the dataset"):
   python scripts/prepare_dataset.py
 """
 import csv
